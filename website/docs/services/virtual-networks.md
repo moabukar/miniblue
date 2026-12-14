@@ -58,10 +58,14 @@ Response (`201 Created`):
     "subnets": [],
     "virtualNetworkPeerings": [],
     "enableDdosProtection": false,
-    "enableVmProtection": false
+    "enableVmProtection": false,
+    "privateEndpointVNetPolicies": "Disabled"
   }
 }
 ```
+
+Create and update requests can set `properties.privateEndpointVNetPolicies`.
+When omitted, the property defaults to `Disabled`.
 
 ## Get a VNet
 
