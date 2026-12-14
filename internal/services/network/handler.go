@@ -101,6 +101,10 @@ func buildVNetResponse(sub, rg, name string, input map[string]interface{}) map[s
 	if addrSpace == nil {
 		addrSpace = map[string]interface{}{"addressPrefixes": []interface{}{}}
 	}
+	privateEndpointVNetPolicies, ok := props["privateEndpointVNetPolicies"].(string)
+	if !ok {
+		privateEndpointVNetPolicies = "Disabled"
+	}
 
 	location, _ := input["location"].(string)
 	if location == "" {
@@ -120,14 +124,15 @@ func buildVNetResponse(sub, rg, name string, input map[string]interface{}) map[s
 		"tags":     tags,
 		"etag":     "W/\"miniblue\"",
 		"properties": map[string]interface{}{
-			"provisioningState":      "Succeeded",
-			"resourceGuid":           uuid.New().String(),
-			"addressSpace":           addrSpace,
-			"dhcpOptions":            map[string]interface{}{"dnsServers": []interface{}{}},
-			"subnets":                []interface{}{},
-			"virtualNetworkPeerings": []interface{}{},
-			"enableDdosProtection":   false,
-			"enableVmProtection":     false,
+			"provisioningState":           "Succeeded",
+			"resourceGuid":                uuid.New().String(),
+			"addressSpace":                addrSpace,
+			"dhcpOptions":                 map[string]interface{}{"dnsServers": []interface{}{}},
+			"subnets":                     []interface{}{},
+			"virtualNetworkPeerings":      []interface{}{},
+			"enableDdosProtection":        false,
+			"enableVmProtection":          false,
+			"privateEndpointVNetPolicies": privateEndpointVNetPolicies,
 		},
 	}
 }

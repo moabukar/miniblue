@@ -1,8 +1,77 @@
 package tests
 
 import (
+	"net/http"
 	"testing"
 )
+
+func TestVNetPrivateEndpointVNetPolicies(t *testing.T) {
+	const noPolicy = `{"location":"eastus","properties":{"addressSpace":{"addressPrefixes":["10.0.0.0/16"]}}}`
+	const enabled = `{"location":"eastus","properties":{"addressSpace":{"addressPrefixes":["10.0.0.0/16"]},"privateEndpointVNetPolicies":"Enabled"}}`
+	cases := []struct {
+		name   string
+		before string
+		body   string
+		status int
+		want   string
+	}{
+		{name: "create without policy", body: noPolicy, status: http.StatusCreated, want: "Disabled"},
+		{name: "create with policy", body: enabled, status: http.StatusCreated, want: "Enabled"},
+		{name: "enable on update", before: noPolicy, body: enabled, status: http.StatusOK, want: "Enabled"},
+		{name: "omit on update", before: enabled, body: noPolicy, status: http.StatusOK, want: "Disabled"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ts := setupServer()
+			defer ts.Close()
+			const av = "?api-version=2023-09-01"
+			const vnets = "/providers/Microsoft.Network/virtualNetworks"
+			subscription := ts.URL + "/subscriptions/sub1"
+			groupList := subscription + "/resourceGroups/rg1" + vnets
+			vnet := groupList + "/vnet1" + av
+
+			checkPolicy := func(route string, resource map[string]interface{}) {
+				t.Helper()
+				props, _ := resource["properties"].(map[string]interface{})
+				if got := props["privateEndpointVNetPolicies"]; got != tc.want {
+					t.Errorf("%s privateEndpointVNetPolicies = %v, want %q", route, got, tc.want)
+				}
+			}
+
+			if tc.before != "" {
+				resp := doRequest(t, "PUT", vnet, tc.before)
+				resp.Body.Close()
+				expectStatus(t, resp, http.StatusCreated)
+			}
+			resp := doRequest(t, "PUT", vnet, tc.body)
+			expectStatus(t, resp, tc.status)
+			resource := decodeJSON(t, resp)
+			resp.Body.Close()
+			checkPolicy("PUT", resource)
+
+			resp = doRequest(t, "GET", vnet, "")
+			expectStatus(t, resp, http.StatusOK)
+			resource = decodeJSON(t, resp)
+			resp.Body.Close()
+			checkPolicy("GET", resource)
+
+			for _, list := range []struct{ name, url string }{
+				{name: "resource group LIST", url: groupList},
+				{name: "subscription LIST", url: subscription + vnets},
+			} {
+				resp = doRequest(t, "GET", list.url+av, "")
+				expectStatus(t, resp, http.StatusOK)
+				items, _ := decodeJSON(t, resp)["value"].([]interface{})
+				resp.Body.Close()
+				if len(items) != 1 {
+					t.Fatalf("%s returned %d VNets, want 1", list.name, len(items))
+				}
+				resource, _ := items[0].(map[string]interface{})
+				checkPolicy(list.name, resource)
+			}
+		})
+	}
+}
 
 func TestVNetSubnetLifecycle(t *testing.T) {
 	ts := setupServer()
